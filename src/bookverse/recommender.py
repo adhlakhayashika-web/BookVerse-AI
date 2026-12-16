@@ -62,13 +62,21 @@ class BookRecommender:
     def _normalize_title(title: str) -> str:
         return re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
 
-    def _rank(self, query_vector, exclude_index: int | None, limit: int) -> list[dict[str, Any]]:
+    def _rank(
+        self,
+        query_vector,
+        exclude_index: int | None,
+        limit: int,
+        diversify_by_author: bool = True,
+    ) -> list[dict[str, Any]]:
         scores = linear_kernel(query_vector, self.matrix).ravel()
         if exclude_index is not None:
             scores[exclude_index] = -1.0
         ranked = np.argsort(-scores)
         results = []
+        deferred: list[dict[str, Any]] = []
         seen_books: set[tuple[str, str]] = set()
+        seen_authors: set[str] = set()
         for index in ranked:
             if scores[index] <= 0 or len(results) >= limit:
                 break
@@ -80,7 +88,16 @@ class BookRecommender:
             if identity in seen_books:
                 continue
             seen_books.add(identity)
-            results.append({**record, "similarity": round(float(scores[index]), 6)})
+            recommendation = {**record, "similarity": round(float(scores[index]), 6)}
+            author = identity[1]
+            if diversify_by_author and author and author in seen_authors:
+                deferred.append(recommendation)
+                continue
+            results.append(recommendation)
+            if author:
+                seen_authors.add(author)
+        if len(results) < limit:
+            results.extend(deferred[: limit - len(results)])
         return results
 
     def recommend_by_title(self, title: str, limit: int = 10) -> dict[str, Any]:
@@ -178,7 +195,14 @@ class BookRecommender:
         query_vector = self.vectorizer.transform([" ".join(parts)])
         if query_vector.nnz == 0:
             raise LookupError("None of the preference terms occur in the book text vocabulary.")
-        return self._rank(query_vector, None, limit)
+        return self._rank(
+            query_vector,
+            None,
+            limit,
+            diversify_by_author=not any(
+                str(author).strip() for author in preferences.get("authors", [])
+            ),
+        )
 
     def supported_preferences(self) -> list[str]:
         supported = ["keywords"]

@@ -185,11 +185,25 @@ def prepare_books(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     for column in available_text_fields:
         books[column] = books[column].map(_clean_text)
 
-    # Repeat the title once to modestly emphasize title overlap.
+    field_weights = {
+        "title": 3,
+        "author": 2,
+        "genre": 2,
+        "topic": 2,
+        "keywords": 2,
+        "publisher": 1,
+    }
+    weighted_columns: list[str] = []
+    seen_columns: set[str] = set()
+    for semantic, weight in field_weights.items():
+        column = fields.get(semantic)
+        if column and column not in seen_columns:
+            weighted_columns.extend([column] * weight)
+            seen_columns.add(column)
+
     books["_document"] = books.apply(
         lambda row: " ".join(
-            [row[title_column], row[title_column]]
-            + [row[column] for column in available_text_fields if column != title_column]
+            row[column] for column in weighted_columns
         ).strip(),
         axis=1,
     )

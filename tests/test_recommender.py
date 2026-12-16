@@ -30,7 +30,8 @@ def test_preprocessing_removes_duplicates_and_empty_titles():
     clean, features = prepare_books(frame)
     assert clean["_title"].tolist() == ["A Book"]
     assert "title" in features
-    assert clean["_document"].iloc[0].count("A Book") == 2
+    assert clean["_document"].iloc[0].count("A Book") == 3
+    assert clean["_document"].iloc[0].count("X") == 2
 
 
 def test_training_builds_sparse_matrix_and_ranks_similar_titles(books):
@@ -59,6 +60,40 @@ def test_recommendations_deduplicate_same_title_and_author_across_editions():
     ]
     assert len(identities) == len(set(identities))
     assert sum(title == "hamlet" for title, _ in identities) == 1
+
+
+def test_title_recommendations_diversify_authors_when_alternatives_exist():
+    frame = pd.DataFrame(
+        {
+            "title": [
+                "The Forest Path",
+                "Forest Stories",
+                "Forest Adventure",
+                "Forest Tales",
+                "Forest Journey",
+            ],
+            "author": ["A Writer", "A Writer", "B Writer", "C Writer", "D Writer"],
+            "ISBN": ["1", "2", "3", "4", "5"],
+        }
+    )
+    result = BookRecommender.train(frame).recommend_by_title("The Forest Path", limit=4)
+    authors = [book["author"] for book in result["recommendations"]]
+    assert len(authors) == len(set(authors))
+
+
+def test_author_preferences_can_return_multiple_books_by_requested_author():
+    frame = pd.DataFrame(
+        {
+            "title": ["Forest Story One", "Forest Story Two", "Forest Story Three", "Ocean Book"],
+            "author": ["A Writer", "A Writer", "A Writer", "B Writer"],
+        }
+    )
+    result = BookRecommender.train(frame).recommend_by_preferences(
+        {"authors": ["A Writer"], "keywords": []},
+        limit=3,
+    )
+    assert len(result) == 3
+    assert {book["author"] for book in result} == {"A Writer"}
 
 
 def test_unknown_title_returns_suggestions_instead_of_wrong_match(books):
