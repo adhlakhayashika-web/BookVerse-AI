@@ -36,6 +36,8 @@ def test_preprocessing_removes_duplicates_and_empty_titles():
 def test_training_builds_sparse_matrix_and_ranks_similar_titles(books):
     engine = BookRecommender.train(books)
     assert engine.matrix.shape[0] == 3
+    assert engine.matrix.shape[1] <= 100_000
+    assert str(engine.matrix.dtype) == "float32"
     assert engine.matrix.nnz > 0
     result = engine.recommend_by_title("The Forest Path", limit=2)
     assert result["matched"]["title"] == "The Forest Path"

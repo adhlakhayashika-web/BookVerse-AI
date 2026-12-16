@@ -150,10 +150,11 @@ For vectors `a` and `b`, cosine similarity is:
 cosine(a, b) = (a · b) / (||a|| * ||b||)
 ```
 
-The artifact stores the fitted vectorizer and sparse TF-IDF matrix, not a dense
-all-pairs similarity matrix. For each request, the selected book or preference
-text is compared against the stored matrix only. This avoids recomputing the
-full book-by-book matrix at API request time.
+The artifact stores the fitted vectorizer and sparse float32 TF-IDF matrix, not
+a dense all-pairs similarity matrix. The vocabulary is capped at 100,000
+features to keep the serving model smaller. For each request, the selected
+book or preference text is compared against the stored matrix only. This
+avoids recomputing the full book-by-book matrix at API request time.
 
 ### Ranking pseudocode
 

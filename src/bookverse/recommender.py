@@ -29,7 +29,6 @@ class BookRecommender:
         self.records = records
         self.fields = fields
         self.feature_columns = feature_columns
-        self._title_keys = [self._normalize_title(str(record.get("title", ""))) for record in records]
 
     @classmethod
     def train(cls, books_frame) -> "BookRecommender":
@@ -42,6 +41,8 @@ class BookRecommender:
             stop_words="english",
             ngram_range=(1, 2),
             min_df=1,
+            max_features=100_000,
+            dtype=np.float32,
         )
         matrix = vectorizer.fit_transform(clean_books["_document"].tolist())
         fields = resolve_columns(books_frame, "books")
@@ -78,15 +79,18 @@ class BookRecommender:
         if not query:
             raise ValueError("Book title must not be empty.")
         normalized = self._normalize_title(query)
-        exact = [i for i, key in enumerate(self._title_keys) if key == normalized]
+        title_keys = [self._normalize_title(record["title"]) for record in self.records]
+        exact = [i for i, key in enumerate(title_keys) if key == normalized]
         if not exact:
-            contains = [i for i, key in enumerate(self._title_keys) if normalized in key or key in normalized]
+            contains = [i for i, key in enumerate(title_keys) if normalized in key or key in normalized]
             suggestions = [self.records[i]["title"] for i in contains[:5]]
             if not suggestions:
-                close_keys = get_close_matches(normalized, self._title_keys, n=5, cutoff=0.45)
+                close_keys = set(get_close_matches(normalized, title_keys, n=5, cutoff=0.45))
                 suggestions = list(
                     dict.fromkeys(
-                        self.records[self._title_keys.index(key)]["title"] for key in close_keys
+                        record["title"]
+                        for key, record in zip(title_keys, self.records)
+                        if key in close_keys
                     )
                 )
             return {"matched": None, "suggestions": suggestions, "recommendations": []}
