@@ -44,6 +44,23 @@ def test_training_builds_sparse_matrix_and_ranks_similar_titles(books):
     assert result["recommendations"][0]["title"] == "Forest Stories"
 
 
+def test_recommendations_deduplicate_same_title_and_author_across_editions():
+    frame = pd.DataFrame(
+        {
+            "title": ["Hamlet.", "Hamlet", "Hamlet", "Macbeth", "Othello"],
+            "author": ["William Shakespeare"] * 5,
+            "ISBN": ["1", "2", "3", "4", "5"],
+        }
+    )
+    result = BookRecommender.train(frame).recommend_by_title("Hamlet")
+    identities = [
+        (book["title"].casefold().strip(" ."), book["author"].casefold())
+        for book in result["recommendations"]
+    ]
+    assert len(identities) == len(set(identities))
+    assert sum(title == "hamlet" for title, _ in identities) == 1
+
+
 def test_unknown_title_returns_suggestions_instead_of_wrong_match(books):
     result = BookRecommender.train(books).recommend_by_title("Forest Pat")
     assert result["matched"] is None

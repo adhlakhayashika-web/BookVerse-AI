@@ -60,7 +60,7 @@ class BookRecommender:
 
     @staticmethod
     def _normalize_title(title: str) -> str:
-        return re.sub(r"\s+", " ", title).strip().casefold()
+        return re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
 
     def _rank(self, query_vector, exclude_index: int | None, limit: int) -> list[dict[str, Any]]:
         scores = linear_kernel(query_vector, self.matrix).ravel()
@@ -68,10 +68,19 @@ class BookRecommender:
             scores[exclude_index] = -1.0
         ranked = np.argsort(-scores)
         results = []
+        seen_books: set[tuple[str, str]] = set()
         for index in ranked:
             if scores[index] <= 0 or len(results) >= limit:
                 break
-            results.append({**self.records[int(index)], "similarity": round(float(scores[index]), 6)})
+            record = self.records[int(index)]
+            identity = (
+                self._normalize_title(record["title"]),
+                self._normalize_title(record.get("author", "")),
+            )
+            if identity in seen_books:
+                continue
+            seen_books.add(identity)
+            results.append({**record, "similarity": round(float(scores[index]), 6)})
         return results
 
     def recommend_by_title(self, title: str, limit: int = 10) -> dict[str, Any]:
