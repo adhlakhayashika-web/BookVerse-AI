@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from pathlib import Path
@@ -60,10 +61,17 @@ def resolve_columns(frame: pd.DataFrame, dataset: str) -> dict[str, str | None]:
 
 
 def _read_csv(path: Path) -> pd.DataFrame:
-    try:
-        return pd.read_csv(path, low_memory=False)
-    except UnicodeDecodeError:
-        return pd.read_csv(path, low_memory=False, encoding="latin-1")
+    for encoding in ("utf-8-sig", "latin-1"):
+        try:
+            with path.open("r", encoding=encoding, newline="") as source:
+                sample = source.read(8192)
+            delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+            return pd.read_csv(path, sep=delimiter, low_memory=False, encoding=encoding)
+        except UnicodeDecodeError:
+            continue
+        except csv.Error:
+            return pd.read_csv(path, low_memory=False, encoding=encoding)
+    raise UnicodeDecodeError("utf-8", b"", 0, 1, f"Could not decode {path}")
 
 
 def _inspect(frame: pd.DataFrame, path: Path, dataset: str) -> dict[str, Any]:

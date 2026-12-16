@@ -66,9 +66,10 @@ python scripts/train.py
 The script prints each file's discovered column names, data types, row count,
 missing values, exact duplicate count, and available book-rating/user
 relationships. It writes the report to `data/processed/data_report.json`.
-Column names are resolved using recognized semantic aliases; missing required
-book-title columns or unrecognized file schemas stop training with actionable
-errors. No dataset dimensions or evaluation metrics are assumed.
+Column names are resolved using recognized semantic aliases, and common CSV
+delimiters are detected from the files. Missing required book-title columns
+stop training with actionable errors. The generated report is based on the
+actual input files; no evaluation metrics are assumed.
 
 Start the application:
 
@@ -81,6 +82,21 @@ Open <http://127.0.0.1:8000>. Interactive API documentation is at
 `artifacts/bookverse.joblib`; if training has not completed, recommendation
 endpoints return HTTP 503 with a setup hint while `/api/health` remains
 available.
+
+### Render deployment
+
+The repository includes a trained model artifact at
+`artifacts/bookverse.joblib`; raw CSV files are not included. In Render, set the
+service Root Directory to the repository root, use `pip install -r
+requirements.txt` as the build command, and use this start command:
+
+```bash
+uvicorn bookverse.api:app --app-dir src --host 0.0.0.0 --port $PORT
+```
+
+Leave `BOOKVERSE_ARTIFACT` unset to use the default artifact path, or set it to
+the artifact's actual absolute path if you store it elsewhere. After deploy,
+check `/api/health` and confirm `model_loaded` is `true`.
 
 ### Configuration
 
@@ -105,6 +121,14 @@ author, publisher, genre/category, subject/topic, description, and keyword
 fields form the document. The title is repeated in the document to give it
 additional influence. Ratings and user data are inspected but excluded from
 content similarity.
+
+For the supplied dataset version inspected during development, `Books.csv`
+had `ISBN`, `Title`, `Author`, `Year`, and `Publisher` columns; `Ratings.csv`
+had `User-ID`, `ISBN`, and `Rating`; and `Users.csv` had `User-ID` and `Age`.
+The books file has no genre, topic, or description columns, so genre/topic
+preferences are not supported by this trained model. Author preferences and
+keywords that occur in the available title, author, or publisher text can be
+used.
 
 ## Recommendation method
 

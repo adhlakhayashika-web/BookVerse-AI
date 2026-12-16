@@ -27,3 +27,13 @@ def test_missing_title_column_reports_actual_columns(tmp_path):
     pd.DataFrame({"User-ID": [1]}).to_csv(tmp_path / "Users.csv", index=False)
     with pytest.raises(ValueError, match="Identifier"):
         inspect_and_load(tmp_path)
+
+
+def test_inspection_detects_semicolon_delimited_datasets(tmp_path):
+    (tmp_path / "Books.csv").write_text("ISBN;Title;Author\n1;A Book;A Writer\n", encoding="utf-8")
+    (tmp_path / "Ratings.csv").write_text("User-ID;ISBN;Rating\n1;1;8\n", encoding="utf-8")
+    (tmp_path / "Users.csv").write_text("User-ID;Age\n1;20\n", encoding="utf-8")
+
+    frames, report = inspect_and_load(tmp_path)
+    assert list(frames["books"].columns) == ["ISBN", "Title", "Author"]
+    assert report["datasets"]["books"]["rows"] == 1
