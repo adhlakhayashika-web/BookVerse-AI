@@ -51,6 +51,25 @@ def test_unknown_title_returns_suggestions_instead_of_wrong_match(books):
     assert result["recommendations"] == []
 
 
+def test_typo_suggestions_prefer_title_terms_over_single_character_titles():
+    frame = pd.DataFrame(
+        {
+            "title": [
+                "E",
+                "H",
+                "Harry Potter and the Sorcerer's Stone",
+                "Harry Potter and the Chamber of Secrets",
+            ],
+            "author": ["A", "B", "J. K. Rowling", "J. K. Rowling"],
+        }
+    )
+    result = BookRecommender.train(frame).recommend_by_title("harry porter")
+    assert result["matched"] is None
+    assert any("Harry Potter" in title for title in result["suggestions"])
+    assert "E" not in result["suggestions"]
+    assert "H" not in result["suggestions"]
+
+
 def test_preferences_use_supported_fields_and_reject_out_of_vocabulary(books):
     engine = BookRecommender.train(books)
     result = engine.recommend_by_preferences({"genres": ["nature"], "keywords": []}, limit=2)

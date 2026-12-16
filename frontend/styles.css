@@ -61,6 +61,7 @@ input:focus { border-color: #708966 !important; box-shadow: 0 0 0 3px #7089661f;
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(205px,1fr)); gap: 17px; max-width: 1050px; margin: auto; }
 .book-card { min-height: 205px; padding: 19px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 9px; background: #fff; cursor: pointer; transition: transform .2s, box-shadow .2s; }
 .book-card:hover { transform: translateY(-3px); box-shadow: 0 12px 25px #28372a13; }
+.title-suggestion { min-height: 74px; text-align: left; color: var(--green); font: 600 15px "DM Sans", sans-serif; }
 .book-spine { width: 34px; height: 42px; margin-bottom: 16px; border-radius: 3px 6px 6px 3px; background: linear-gradient(135deg,#d4dda9,#82956a); box-shadow: inset 4px 0 #ffffff66; }
 .book-card:nth-child(3n+2) .book-spine { background: linear-gradient(135deg,#e6bda0,#b4775d); }
 .book-card:nth-child(3n) .book-spine { background: linear-gradient(135deg,#c4d2d3,#698485); }

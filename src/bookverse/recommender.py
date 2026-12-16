@@ -82,17 +82,14 @@ class BookRecommender:
         title_keys = [self._normalize_title(record["title"]) for record in self.records]
         exact = [i for i, key in enumerate(title_keys) if key == normalized]
         if not exact:
-            contains = [i for i, key in enumerate(title_keys) if normalized in key or key in normalized]
+            contains = [
+                i
+                for i, key in enumerate(title_keys)
+                if (len(normalized) >= 3 and normalized in key) or (len(key) >= 4 and key in normalized)
+            ]
             suggestions = [self.records[i]["title"] for i in contains[:5]]
             if not suggestions:
-                close_keys = set(get_close_matches(normalized, title_keys, n=5, cutoff=0.45))
-                suggestions = list(
-                    dict.fromkeys(
-                        record["title"]
-                        for key, record in zip(title_keys, self.records)
-                        if key in close_keys
-                    )
-                )
+                suggestions = self._suggest_titles(query)
             return {"matched": None, "suggestions": suggestions, "recommendations": []}
 
         selected = exact[0]
@@ -101,6 +98,45 @@ class BookRecommender:
             "suggestions": [],
             "recommendations": self._rank(self.matrix[selected], selected, limit),
         }
+
+    def _suggest_titles(self, query: str, limit: int = 5) -> list[str]:
+        tokens = re.findall(r"[a-z0-9]+", query.casefold())
+        terms = [
+            term
+            for term in self.vectorizer.vocabulary_
+            if " " not in term and len(term) >= 4
+        ]
+        variants = {query}
+        for position, token in enumerate(tokens):
+            if len(token) < 4:
+                continue
+            close_terms = get_close_matches(token, terms, n=6, cutoff=0.8)
+            for close_term in close_terms:
+                if close_term == token:
+                    continue
+                corrected = tokens.copy()
+                corrected[position] = close_term
+                variants.add(" ".join(corrected))
+
+        scores_by_title: dict[str, float] = {}
+        candidate_count = min(20, len(self.records))
+        for variant in variants:
+            query_vector = self.vectorizer.transform([variant])
+            if query_vector.nnz == 0:
+                continue
+            scores = linear_kernel(query_vector, self.matrix).ravel()
+            top_indices = np.argpartition(scores, -candidate_count)[-candidate_count:]
+            for index in top_indices:
+                score = float(scores[index])
+                if score <= 0:
+                    continue
+                book_title = self.records[int(index)]["title"]
+                scores_by_title[book_title] = max(scores_by_title.get(book_title, 0.0), score)
+
+        return [
+            title
+            for title, _ in sorted(scores_by_title.items(), key=lambda item: item[1], reverse=True)[:limit]
+        ]
 
     def recommend_by_preferences(
         self,

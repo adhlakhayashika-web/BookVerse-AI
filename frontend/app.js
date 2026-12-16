@@ -67,12 +67,29 @@ async function requestJson(url, options) {
   if (!response.ok) {
     const detail = data.detail;
     if (typeof detail === "object" && detail !== null) {
-      const suggestions = detail.suggestions?.length ? ` Suggestions: ${detail.suggestions.join(", ")}` : "";
-      throw new Error(`${detail.message || "Request failed."}${suggestions}`);
+      const error = new Error(detail.message || "Request failed.");
+      error.suggestions = detail.suggestions || [];
+      throw error;
     }
     throw new Error(detail || "Something went wrong. Please try again.");
   }
   return data;
+}
+
+function renderTitleSuggestions(titles) {
+  recommendations.replaceChildren();
+  for (const suggestedTitle of titles) {
+    const button = document.createElement("button");
+    button.className = "book-card title-suggestion";
+    button.type = "button";
+    button.textContent = suggestedTitle;
+    button.addEventListener("click", () => {
+      document.querySelector("#book-title").value = suggestedTitle;
+      titleForm.requestSubmit();
+    });
+    recommendations.append(button);
+  }
+  resultCount.textContent = `${titles.length} title suggestions`;
 }
 
 function beginSearch(heading) {
@@ -94,8 +111,13 @@ titleForm.addEventListener("submit", async (event) => {
     showStatus(data.recommendations.length ? "" : "No close matches were found for this title.");
     renderBooks(data.recommendations);
   } catch (error) {
-    showStatus(error.message, true);
-    resultCount.textContent = "";
+    if (error.suggestions?.length) {
+      showStatus("No exact title match. Choose a suggested catalog title to see recommendations.");
+      renderTitleSuggestions(error.suggestions);
+    } else {
+      showStatus(error.message, true);
+      resultCount.textContent = "";
+    }
   }
 });
 
