@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title>BookVerse AI — Find your next favorite</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="BookVerse AI home"><span class="brand-mark">B</span> BookVerse <span class="brand-ai">AI</span></a>
+      <a class="nav-link" href="#discover">Discover</a>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">YOUR NEXT CHAPTER STARTS HERE</p>
+          <h1>Find a book<br>that <em>feels like you.</em></h1>
+          <p class="hero-description">Tell us what you love. BookVerse finds your next great read through the stories, subjects, and authors that matter to you.</p>
+          <a class="button button-light" href="#discover">Explore books <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="book-stack stack-one"></div><div class="book-stack stack-two"></div>
+          <div class="book-cover"><span>THE<br>WILD<br>UNKNOWN</span><small>A WORLD OF STORIES</small></div>
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <span class="spark spark-one">✦</span><span class="spark spark-two">✧</span>
+        </div>
+      </section>
+      <section class="discover" id="discover">
+        <div class="section-heading">
+          <p class="eyebrow">A LITTLE SOMETHING FOR EVERY READER</p>
+          <h2>How would you like to discover?</h2>
+        </div>
+        <div class="discovery-grid">
+          <article class="search-panel">
+            <div class="panel-icon">⌕</div>
+            <h3>Start with a favorite</h3>
+            <p>Enter a book you love and we’ll find stories with a similar feel.</p>
+            <form id="title-form" class="input-row">
+              <label class="sr-only" for="book-title">Book title</label>
+              <input id="book-title" name="title" placeholder="Try a book title…" maxlength="300" required>
+              <button class="button button-dark" type="submit">Find books</button>
+            </form>
+          </article>
+          <article class="search-panel preference-panel">
+            <div class="panel-icon">✳</div>
+            <h3>Tell us what you love</h3>
+            <p>Choose an author, genre, topic, or a few keywords.</p>
+            <form id="preference-form">
+              <label for="preference-input">Your interests</label>
+              <input id="preference-input" placeholder="e.g. mystery, nature, Le Guin">
+              <div class="preference-types">
+                <label><input type="checkbox" name="kind" value="keywords" checked> Keywords</label>
+                <label><input type="checkbox" name="kind" value="authors"> Author</label>
+                <label><input type="checkbox" name="kind" value="genres"> Genre</label>
+                <label><input type="checkbox" name="kind" value="topics"> Topic</label>
+              </div>
+              <button class="button button-dark" type="submit">Recommend for me</button>
+            </form>
+          </article>
+        </div>
+      </section>
+      <section class="results-section" id="results-section" aria-live="polite" hidden>
+        <div class="results-header">
+          <div><p class="eyebrow">CURATED FOR YOU</p><h2 id="results-title">Your recommendations</h2></div>
+          <span id="result-count" class="result-count"></span>
+        </div>
+        <div id="status" class="status" role="status"></div>
+        <div id="recommendations" class="book-grid"></div>
+      </section>
+      <section class="method-note">
+        <span class="method-icon">✦</span>
+        <p><strong>Thoughtful matches, transparently made.</strong><br>Recommendations are based on book text and metadata available in the catalog. BookVerse uses content similarity—not collaborative filtering.</p>
+      </section>
+    </main>
+    <footer><span class="brand"><span class="brand-mark">B</span> BookVerse <span class="brand-ai">AI</span></span><span>Made for curious minds.</span></footer>
+    <dialog id="book-dialog" class="book-dialog">
+      <button id="dialog-close" class="dialog-close" aria-label="Close book details">×</button>
+      <p class="eyebrow">BOOK DETAILS</p><h2 id="dialog-title"></h2><div id="dialog-meta"></div>
+      <p id="dialog-score" class="dialog-score"></p>
+    </dialog>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

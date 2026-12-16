@@ -1,0 +1,157 @@
+"""Explainable TF-IDF and cosine-similarity recommendation engine."""
+
+from __future__ import annotations
+
+import re
+from difflib import get_close_matches
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import linear_kernel
+
+from bookverse.data import prepare_books, resolve_columns
+
+
+class BookRecommender:
+    def __init__(
+        self,
+        vectorizer: TfidfVectorizer,
+        matrix: Any,
+        records: list[dict[str, Any]],
+        fields: dict[str, str | None],
+        feature_columns: list[str],
+    ) -> None:
+        self.vectorizer = vectorizer
+        self.matrix = matrix
+        self.records = records
+        self.fields = fields
+        self.feature_columns = feature_columns
+        self._title_keys = [self._normalize_title(str(record.get("title", ""))) for record in records]
+
+    @classmethod
+    def train(cls, books_frame) -> "BookRecommender":
+        clean_books, feature_columns = prepare_books(books_frame)
+        if clean_books.empty:
+            raise ValueError("No books with a non-empty title remain after preprocessing.")
+        vectorizer = TfidfVectorizer(
+            strip_accents="unicode",
+            lowercase=True,
+            stop_words="english",
+            ngram_range=(1, 2),
+            min_df=1,
+        )
+        matrix = vectorizer.fit_transform(clean_books["_document"].tolist())
+        fields = resolve_columns(books_frame, "books")
+        records: list[dict[str, Any]] = []
+        for _, row in clean_books.iterrows():
+            record: dict[str, Any] = {"title": str(row["_title"])}
+            for semantic in ("isbn", "author", "publisher", "year", "genre", "topic", "keywords"):
+                column = fields.get(semantic)
+                if column:
+                    value = row.get(column)
+                    if value is not None and not (isinstance(value, float) and np.isnan(value)):
+                        record[semantic] = str(value).strip()
+            records.append(record)
+        return cls(vectorizer, matrix, records, fields, feature_columns)
+
+    @staticmethod
+    def _normalize_title(title: str) -> str:
+        return re.sub(r"\s+", " ", title).strip().casefold()
+
+    def _rank(self, query_vector, exclude_index: int | None, limit: int) -> list[dict[str, Any]]:
+        scores = linear_kernel(query_vector, self.matrix).ravel()
+        if exclude_index is not None:
+            scores[exclude_index] = -1.0
+        ranked = np.argsort(-scores)
+        results = []
+        for index in ranked:
+            if scores[index] <= 0 or len(results) >= limit:
+                break
+            results.append({**self.records[int(index)], "similarity": round(float(scores[index]), 6)})
+        return results
+
+    def recommend_by_title(self, title: str, limit: int = 10) -> dict[str, Any]:
+        query = title.strip()
+        if not query:
+            raise ValueError("Book title must not be empty.")
+        normalized = self._normalize_title(query)
+        exact = [i for i, key in enumerate(self._title_keys) if key == normalized]
+        if not exact:
+            contains = [i for i, key in enumerate(self._title_keys) if normalized in key or key in normalized]
+            suggestions = [self.records[i]["title"] for i in contains[:5]]
+            if not suggestions:
+                close_keys = get_close_matches(normalized, self._title_keys, n=5, cutoff=0.45)
+                suggestions = list(
+                    dict.fromkeys(
+                        self.records[self._title_keys.index(key)]["title"] for key in close_keys
+                    )
+                )
+            return {"matched": None, "suggestions": suggestions, "recommendations": []}
+
+        selected = exact[0]
+        return {
+            "matched": self.records[selected],
+            "suggestions": [],
+            "recommendations": self._rank(self.matrix[selected], selected, limit),
+        }
+
+    def recommend_by_preferences(
+        self,
+        preferences: dict[str, list[str]],
+        limit: int = 10,
+    ) -> list[dict[str, Any]]:
+        semantic_to_record_field = {
+            "authors": "author",
+            "genres": "genre",
+            "topics": "topic",
+            "keywords": "keywords",
+        }
+        parts: list[str] = []
+        unsupported: list[str] = []
+        for request_field, record_field in semantic_to_record_field.items():
+            values = [str(value).strip() for value in preferences.get(request_field, []) if str(value).strip()]
+            if not values:
+                continue
+            if record_field != "keywords" and not self.fields.get(record_field):
+                unsupported.append(request_field)
+            else:
+                parts.extend(values)
+        if unsupported:
+            raise ValueError(
+                f"Preference fields are unavailable in this dataset: {', '.join(unsupported)}. "
+                f"Available fields: {', '.join(self.supported_preferences())}."
+            )
+        if not parts:
+            raise ValueError("Provide at least one non-empty supported preference.")
+        query_vector = self.vectorizer.transform([" ".join(parts)])
+        if query_vector.nnz == 0:
+            raise LookupError("None of the preference terms occur in the book text vocabulary.")
+        return self._rank(query_vector, None, limit)
+
+    def supported_preferences(self) -> list[str]:
+        supported = ["keywords"]
+        for field, request_field in (
+            ("author", "authors"),
+            ("genre", "genres"),
+            ("topic", "topics"),
+        ):
+            if self.fields.get(field):
+                supported.append(request_field)
+        return supported
+
+
+def save_model(model: BookRecommender, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, path, compress=3)
+
+
+def load_model(path: Path) -> BookRecommender:
+    if not path.is_file():
+        raise FileNotFoundError(f"Model artifact not found at {path}. Run `python scripts/train.py` first.")
+    model = joblib.load(path)
+    if not isinstance(model, BookRecommender):
+        raise TypeError(f"Artifact at {path} is not a compatible BookVerse AI model.")
+    return model
